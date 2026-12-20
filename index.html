@@ -1409,8 +1409,12 @@ const Lobby = (() => {
 })();
 
 /* ============ Başlat ============ */
-  window.addEventListener("error", (e) => alert("JS Hatası: " + e.message));
-window.addEventListener("unhandledrejection", (e) => alert("Promise Hatası: " + (e.reason?.message || e.reason)));
+  window.onerror = function(msg, url, line) {
+  var d = document.createElement("div");
+  d.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#b00;color:#fff;padding:10px;font:13px sans-serif";
+  d.textContent = "HATA (" + line + "): " + msg;
+  document.body.appendChild(d);
+};
 Bus.on("message", Feed.add);
 Bus.on("typing", ({ from, on }) => Feed.setTyping(from, on));
 Bus.on("note", Feed.note);
