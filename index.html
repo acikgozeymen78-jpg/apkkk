@@ -1420,6 +1420,9 @@ Bus.on("typing", ({ from, on }) => Feed.setTyping(from, on));
 Bus.on("note", Feed.note);
 Bus.on("status", Room.status);
 Lobby.open();
+  document.addEventListener("pointerdown", function(e) {
+  alert("USTTE: " + e.target.tagName + "." + (e.target.className || ""));
+}, true);
   document.addEventListener("click", function(e) {
   var b = e.target.closest("button");
   if (b) alert("TIKLANDI: " + (b.textContent || "").trim());
