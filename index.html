@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Pofuduk Sohbet</title>
+<meta name="claude:search" content="Pastel renkli, animasyonlu Türkçe sohbet arayüzü. İki cihaz parolalı bir odada doğrudan bağlanır; mesajlar AES-GCM ile şifrelenir, kilitli kartlar gönderilebilir. Her mesaj 10 saniye sonra kendiliğinden silinir ve fotoğraflar tek gönderimlidir. Yerel demo modu da vardır.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ---------- Tokens ---------- */
+:root{
+  color-scheme: light;
+  --bg:#fff4e6; --surface:#fffdf8; --ink:#2a2340; --muted:#7a7194; --line:#eadfce;
+  --coral:#ff7a6b; --mint:#86e8c4; --lav:#bfaeff; --sun:#ffd25c;
+  --on-pastel:#2a2340;
+  --shadow:0 6px 0 rgba(42,35,64,.08);
+  --font-display:"Fredoka","Trebuchet MS",system-ui,sans-serif;
+  --font-body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#1c1830; --surface:#29233f; --ink:#fff1e0; --muted:#a79fc4; --line:#3a3358;
+    --shadow:0 6px 0 rgba(0,0,0,.25);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1c1830; --surface:#29233f; --ink:#fff1e0; --muted:#a79fc4; --line:#3a3358;
+  --shadow:0 6px 0 rgba(0,0,0,.25);
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--font-body);-webkit-tap-highlight-color:transparent}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--lav);outline-offset:2px}
+
+/* ---------- Layout ---------- */
+.app{height:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg)}
+.top{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface);border-bottom:2px solid var(--line)}
+.room{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.room__dot{width:14px;height:14px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px color-mix(in srgb,var(--mint) 35%,transparent);animation:pulse 2.4s ease-in-out infinite}
+.room__name{font:600 1.15rem/1.1 var(--font-display);margin:0}
+.room__sub{font-size:.8rem;color:var(--muted)}
+.icon-btn{width:44px;height:44px;border-radius:14px;border:2px solid var(--line);background:var(--bg);cursor:pointer;font-size:1.2rem;transition:transform .25s var(--spring)}
+.icon-btn:hover{transform:rotate(-8deg) scale(1.06)}
+.icon-btn:active{transform:scale(.92)}
+
+.feed{flex:1;overflow-y:auto;padding:18px 14px 8px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+
+/* ---------- Messages ---------- */
+.msg{display:flex;flex-direction:column;max-width:82%;align-self:flex-start;animation:pop .55s var(--spring) both;transform-origin:0 100%}
+.msg--me{align-self:flex-end;align-items:flex-end;transform-origin:100% 100%}
+.msg__who{font:600 .78rem var(--font-display);color:var(--muted);margin:0 8px 3px}
+.bubble{position:relative;background:var(--tint,var(--surface));color:var(--on-pastel);padding:10px 14px;border-radius:20px 20px 20px 6px;box-shadow:var(--shadow);cursor:pointer;text-align:left;border:0;max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap;transition:transform .2s var(--spring)}
+.msg--me .bubble{--tint:var(--coral);border-radius:20px 20px 6px 20px}
+.bubble:hover{transform:translateY(-2px)}
+.bubble:active{transform:scale(.97)}
+.bubble.copied{animation:wiggle .45s ease}
+.msg__time{font-size:.7rem;color:var(--muted);margin:3px 8px 0}
+
+/* locked card */
+.bubble--locked{min-width:200px;display:flex;align-items:center;gap:12px;background:repeating-linear-gradient(-45deg,var(--lav) 0 10px,color-mix(in srgb,var(--lav) 78%,#fff) 10px 20px)}
+.msg--me .bubble--locked{background:repeating-linear-gradient(-45deg,var(--coral) 0 10px,color-mix(in srgb,var(--coral) 80%,#fff) 10px 20px)}
+.lock{font-size:1.6rem;display:inline-block;transition:transform .4s var(--spring)}
+.bubble--locked:hover .lock{transform:rotate(-14deg) scale(1.1)}
+.locked__body{display:flex;flex-direction:column}
+.locked__title{font:600 1rem var(--font-display)}
+.locked__hint{font-size:.8rem;opacity:.8}
+.bubble--open{background:var(--tint,var(--sun));animation:unlock .5s var(--spring)}
+.msg--me .bubble--open{--tint:var(--coral)}
+.bubble--open .lock{margin-right:2px}
+
+/* typing */
+.typing{display:flex;gap:6px;align-items:center;padding:14px 16px}
+.typing i{width:9px;height:9px;border-radius:50%;background:var(--on-pastel);opacity:.55;animation:bounce 1s ease-in-out infinite}
+.typing i:nth-child(2){animation-delay:.15s}
+.typing i:nth-child(3){animation-delay:.3s}
+
+/* ---------- Composer ---------- */
+.composer{display:flex;align-items:flex-end;gap:8px;padding:10px 12px 12px;background:var(--surface);border-top:2px solid var(--line)}
+.field{flex:1;min-height:46px;max-height:140px;resize:none;border:2px solid var(--line);background:var(--bg);border-radius:18px;padding:10px 14px;line-height:1.4}
+.field::placeholder{color:var(--muted)}
+.field:focus{outline:none;border-color:var(--lav);box-shadow:0 0 0 4px color-mix(in srgb,var(--lav) 35%,transparent)}
+.lock-toggle[aria-pressed="true"]{background:var(--lav);border-color:var(--lav);color:var(--on-pastel)}
+.send{width:46px;height:46px;border-radius:50%;border:0;background:var(--sun);color:var(--on-pastel);font-size:1.25rem;font-weight:700;cursor:pointer;box-shadow:var(--shadow);transition:transform .25s var(--spring)}
+.send:hover{transform:scale(1.08) rotate(-6deg)}
+.send:active{transform:scale(.9)}
+.send:disabled{opacity:.45;cursor:default;transform:none}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translate(-50%,24px) scale(.9);opacity:0;pointer-events:none;background:var(--mint);color:var(--on-pastel);font:600 .95rem var(--font-display);padding:10px 18px;border-radius:999px;box-shadow:var(--shadow);transition:transform .4s var(--spring),opacity .2s}
+.toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+
+/* ---------- Online oda ---------- */
+[hidden]{display:none!important}
+.room__dot{background:var(--dot,var(--mint));box-shadow:0 0 0 4px color-mix(in srgb,var(--dot,var(--mint)) 35%,transparent);transition:background .3s}
+.top .icon-btn{flex:none}
+
+.banner{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 16px;font-weight:700;font-size:.92rem;color:var(--on-pastel);background:var(--sun);animation:pop .45s var(--spring) both;transform-origin:50% 0}
+.banner--bad{background:var(--coral)}
+.banner--ok{background:var(--mint)}
+.banner__txt{flex:1;min-width:180px}
+.banner__act{display:flex;gap:8px;flex-wrap:wrap}
+.banner button{border:0;border-radius:12px;padding:7px 12px;font-weight:700;background:var(--surface);color:var(--ink);cursor:pointer;min-height:36px}
+
+.share{margin:12px 14px 0;padding:14px 16px;border-radius:20px;background:var(--surface);border:2px dashed var(--lav);display:grid;gap:8px;animation:pop .5s var(--spring) both}
+.share__lead{margin:0;font-size:.9rem;color:var(--muted)}
+.share__code{font:600 2.2rem/1 var(--font-display);letter-spacing:.2em}
+.share__row{display:flex;gap:8px;flex-wrap:wrap}
+.share__hint{margin:0;font-size:.8rem;color:var(--muted)}
+.chip-btn{border:0;border-radius:999px;padding:9px 16px;min-height:40px;font:600 .9rem var(--font-display);background:var(--lav);color:var(--on-pastel);cursor:pointer;box-shadow:var(--shadow);transition:transform .25s var(--spring)}
+.chip-btn:hover{transform:translateY(-2px)}
+.chip-btn:active{transform:scale(.94)}
+
+.note{align-self:center;max-width:90%;text-align:center;background:var(--surface);border:2px solid var(--line);color:var(--muted);font-size:.8rem;padding:4px 14px;border-radius:999px;animation:pop .5s var(--spring) both}
+
+.lobby{position:fixed;inset:0;z-index:20;overflow:auto;display:grid;place-items:center;background:var(--bg);padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.lobby__card{width:100%;max-width:420px;background:var(--surface);border:2px solid var(--line);border-radius:28px;padding:22px 20px;box-shadow:var(--shadow);display:grid;gap:14px;animation:pop .6s var(--spring) both}
+.lobby__title{margin:0;font:600 1.7rem/1.1 var(--font-display)}
+.lobby__lead{margin:0;color:var(--muted)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);padding:5px;border-radius:18px;border:2px solid var(--line)}
+.tabs button{border:0;border-radius:13px;padding:10px;min-height:44px;background:transparent;font:600 .98rem var(--font-display);cursor:pointer;transition:background .2s,transform .25s var(--spring)}
+.tabs button[aria-selected="true"]{background:var(--lav);color:var(--on-pastel);box-shadow:var(--shadow)}
+.tabs button:active{transform:scale(.95)}
+.lobby form{display:grid;gap:12px}
+.lbl{display:grid;gap:5px;font-weight:700;font-size:.9rem}
+.inp{border:2px solid var(--line);background:var(--bg);border-radius:16px;padding:11px 14px;min-height:46px;width:100%}
+.inp:focus{outline:none;border-color:var(--lav);box-shadow:0 0 0 4px color-mix(in srgb,var(--lav) 35%,transparent)}
+.inp--code{font:600 1.3rem var(--font-display);letter-spacing:.2em;text-transform:uppercase}
+.cta{border:0;border-radius:18px;min-height:50px;background:var(--coral);color:var(--on-pastel);font:600 1.1rem var(--font-display);cursor:pointer;box-shadow:var(--shadow);transition:transform .25s var(--spring)}
+.cta:hover{transform:translateY(-2px) rotate(-.6deg)}
+.cta:active{transform:scale(.97)}
+.cta:disabled{opacity:.6;cursor:default;transform:none}
+.link-btn{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:40px}
+.err{margin:0;padding:10px 14px;border-radius:14px;border:2px solid var(--coral);background:color-mix(in srgb,var(--coral) 22%,var(--surface));font-size:.9rem;font-weight:600}
+.tip{margin:0;font-size:.8rem;color:var(--muted)}
+.tip--warn{color:var(--ink);background:color-mix(in srgb,var(--sun) 35%,var(--surface));padding:8px 12px;border-radius:12px}
+
+/* ---------- Mesaj şifresi ---------- */
+.lockrow{padding:8px 12px 0;background:var(--surface);border-top:2px solid var(--line);animation:pop .4s var(--spring) both}
+.lockrow + .composer{border-top:0}
+.badge{display:block;width:fit-content;margin-top:6px;font:600 .7rem/1 var(--font-display);padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--surface) 55%,transparent);color:var(--on-pastel)}
+.bubble--locked{display:grid;gap:8px;min-width:240px;cursor:default;background:var(--tint,var(--lav))}
+.bubble--locked:hover,.bubble--locked:active{transform:none}
+.lk-head{display:flex;align-items:center;gap:8px}
+.lk-lock{position:relative;display:inline-block}
+.lk-title{font:600 1rem var(--font-display)}
+.lk-blur{filter:blur(6px);opacity:.8;line-height:1.35;user-select:none;transition:filter .7s ease,opacity .7s ease}
+.unlocking .lk-blur,.bubble--open .lk-blur{filter:none;opacity:1;user-select:text}
+.lk-form{display:flex;gap:6px}
+.lk-input{flex:1;min-width:0;min-height:40px;padding:8px 10px;border-radius:12px;border:2px solid color-mix(in srgb,var(--on-pastel) 22%,transparent);background:color-mix(in srgb,#fff 72%,transparent);color:var(--on-pastel)}
+.lk-input::placeholder{color:color-mix(in srgb,var(--on-pastel) 60%,transparent)}
+.lk-btn{border:0;border-radius:12px;min-height:40px;padding:0 14px;background:var(--sun);color:var(--on-pastel);font:600 .95rem var(--font-display);cursor:pointer;transition:transform .25s var(--spring)}
+.lk-btn:active{transform:scale(.93)}
+.lk-btn:disabled,.lk-input:disabled{opacity:.55;cursor:default}
+.lk-info{margin:0;font-size:.82rem;min-height:1.1em}
+.unlocking{animation:glow .8s ease-out}
+.unlocking .lock{animation:keypop .6s var(--spring)}
+.spark{position:absolute;left:50%;top:50%;font-size:.9rem;pointer-events:none;animation:spark .8s ease-out forwards}
+.shake{animation:shake .45s ease}
+@keyframes shake{20%{transform:translateX(-7px) rotate(-1.5deg)}40%{transform:translateX(6px) rotate(1.2deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes keypop{0%{transform:scale(.6) rotate(-25deg)}60%{transform:scale(1.5) rotate(12deg)}100%{transform:none}}
+@keyframes spark{0%{opacity:1;transform:translate(-50%,-50%) rotate(var(--a)) translateX(0) scale(.4)}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateX(var(--d)) scale(1.1)}}
+@keyframes glow{0%{box-shadow:var(--shadow)}40%{box-shadow:var(--shadow),0 0 0 8px color-mix(in srgb,var(--sun) 60%,transparent),0 0 28px 10px color-mix(in srgb,var(--sun) 55%,transparent)}100%{box-shadow:var(--shadow)}}
+@media (prefers-reduced-motion:reduce){.spark{display:none}}
+
+/* ---------- 10 sn otomatik imha + tek gönderimli fotoğraf ---------- */
+.msg__meta{display:flex;align-items:center;gap:10px;margin:3px 8px 0}
+.msg__meta .msg__time{margin:0}
+.burn{display:inline-flex;align-items:center;gap:6px;font:600 .7rem/1 var(--font-display);color:var(--muted)}
+.burn__bar{width:64px;height:4px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.burn__bar i{display:block;width:100%;height:100%;border-radius:inherit;background:var(--muted);transform-origin:0 50%;transition:transform .2s linear,background .3s}
+.burn__n{min-width:2.4em}
+.burn--hot{color:var(--ink)}
+.burn--hot .burn__bar i{background:var(--coral)}
+.bubble--photo{display:grid;gap:8px;min-width:230px;background:var(--tint,var(--lav));cursor:default}
+.bubble--photo:hover,.bubble--photo:active{transform:none}
+.icon-btn:disabled{opacity:.5;cursor:default;transform:none}
+.viewer{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px));background:rgba(20,16,36,.95);animation:pop .35s var(--spring) both}
+.viewer__img{display:block;max-width:100%;max-height:calc(100% - 90px);width:auto;height:auto;border-radius:16px;background:#fff;box-shadow:var(--shadow);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.viewer__bar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 14px}
+.viewer .badge{margin:0;background:var(--sun)}
+.viewer .burn{color:#fff1e0}
+.secure-note{margin:0;font:600 .85rem var(--font-display);color:#fff1e0;text-align:center}
+.viewer .burn__bar{background:rgba(255,241,224,.25)}
+.viewer .burn__bar i{background:var(--sun)}
+
+/* ---------- Motion ---------- */
+@keyframes pop{0%{opacity:0;transform:translateY(18px) scale(.7)}100%{opacity:1;transform:none}}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+@keyframes pulse{50%{transform:scale(1.25)}}
+@keyframes wiggle{25%{transform:rotate(-2deg) scale(1.03)}60%{transform:rotate(1.5deg) scale(1.03)}}
+@keyframes unlock{0%{transform:scale(.9) rotate(-2deg)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .typing i{opacity:.8}
+  .typing i:nth-child(2){opacity:.6}
+  .typing i:nth-child(3){opacity:.4}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="room">
+      <span class="room__dot" id="roomDot" aria-hidden="true"></span>
+      <div>
+        <h1 class="room__name" id="roomName">Pofuduk Sohbet</h1>
+        <div class="room__sub" id="roomSub">Bağlı değil</div>
+      </div>
+    </div>
+    <button class="icon-btn" id="shareBtn" type="button" aria-label="Oda bağlantısını kopyala" hidden>🔗</button>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Temayı değiştir">🌗</button>
+    <button class="icon-btn" id="exitBtn" type="button" aria-label="Odadan çık">🚪</button>
+  </header>
+  <div class="banner" id="banner" role="alert" hidden><span class="banner__txt" id="bannerTxt"></span><span class="banner__act" id="bannerAct"></span></div>
+  <section class="share" id="share" hidden aria-label="Oda paylaşımı">
+    <p class="share__lead">Arkadaşına bu kodu ver:</p>
+    <div class="share__code" id="shareCode"></div>
+    <div class="share__row">
+      <button class="chip-btn" id="copyLink" type="button">Bağlantıyı kopyala</button>
+      <button class="chip-btn" id="copyCode" type="button">Kodu kopyala</button>
+    </div>
+    <p class="share__hint">Parolayı bağlantıdan ayrı ilet. Biri katılınca bu kart kapanır.</p>
+  </section>
+
+  <main class="feed" id="feed" aria-live="polite" aria-label="Mesajlar"></main>
+
+  <div class="lockrow" id="lockRow" hidden>
+    <input class="inp" id="msgPass" type="password" autocomplete="off" maxlength="64" placeholder="Mesaj şifresi (karşı tarafa ayrıca ilet)" aria-label="Mesaj şifresi">
+  </div>
+  <form class="composer" id="composer" autocomplete="off">
+    <button class="icon-btn lock-toggle" id="lockBtn" type="button" aria-pressed="false" aria-label="Kilitli kart olarak gönder">🔒</button>
+    <button class="icon-btn" id="photoBtn" type="button" aria-label="Tek gönderimli fotoğraf ekle" title="Tek gönderimli fotoğraf">📷</button>
+    <input type="file" id="photoInput" accept="image/*" hidden>
+    <textarea class="field" id="field" rows="1" maxlength="1000" placeholder="Bir şey yaz…" aria-label="Mesaj"></textarea>
+    <button class="send" id="sendBtn" type="submit" aria-label="Gönder" disabled>➤</button>
+  </form>
+</div>
+<div class="lobby" id="lobby" role="dialog" aria-modal="true" aria-labelledby="lobbyTitle">
+  <div class="lobby__card">
+    <h2 class="lobby__title" id="lobbyTitle">Pofuduk Sohbet</h2>
+    <p class="lobby__lead">Sunucu kurmadan, iki cihaz doğrudan bağlanır.</p>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabHost" aria-selected="true">Oda kur</button>
+      <button type="button" role="tab" id="tabJoin" aria-selected="false">Odaya katıl</button>
+    </div>
+    <form id="lobbyForm" autocomplete="off">
+      <label class="lbl">İsmin<input class="inp" id="inName" maxlength="16" required placeholder="Örn. Pamuk"></label>
+      <label class="lbl" id="codeRow" hidden>Oda kodu<input class="inp inp--code" id="inCode" maxlength="6" inputmode="text" autocapitalize="characters" placeholder="ABC12"></label>
+      <label class="lbl">Oda parolası<input class="inp" id="inPass" type="password" maxlength="32" required autocomplete="off"></label>
+      <p class="err" id="lobbyErr" role="alert" hidden></p>
+      <button class="cta" id="lobbySubmit" type="submit">Odayı kur</button>
+    </form>
+    <button class="link-btn" id="demoBtn" type="button">Yerel demoyu dene</button>
+    <p class="tip" id="tip"></p>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+
+/* ============ Config ============ */
+const Config = {
+  me: { id: "me", name: "Sen" },
+  peers: [
+    { id: "minnos",  name: "Minnoş",  tint: "var(--lav)" },
+    { id: "pofuduk", name: "Pofuduk", tint: "var(--mint)" },
+    { id: "gunes",   name: "Güneş",   tint: "var(--sun)" }
+  ],
+  replies: [
+    "Bu çok güzel olmuş!", "Hahaha, kesinlikle öyle.", "Bir saniye, düşünüyorum…",
+    "Harika fikir, devam et!", "Ben de aynısını düşünüyordum.", "Hadi bunu yarın tekrar konuşalım."
+  ],
+  lockedReplies: ["Bu sadece senin için bir sürpriz.", "Sır tutabilir misin?"],
+  typingMs: [900, 1700]
+};
+
+/* ============ Vault: PBKDF2 + AES-GCM 256 (tarayıcının Web Crypto API'si) ============ */
+/*
+  Paket: { v, k: "room" | "msg", it, s: salt(16B), iv: IV(12B), c: şifreli metin + GCM etiketi }  (hepsi base64)
+  Her mesaj için yeni rastgele salt ve IV üretilir. "k" (anahtar türü) AES-GCM'in AAD alanına bağlanır;
+  böylece oda parolasıyla şifrelenmiş paket mesaj şifresi paketi gibi gösterilemez.
+  "room" = oda parolasından türetilen anahtar (otomatik çözülür), "msg" = gönderenin seçtiği mesaj şifresi.
+*/
+const Vault = (() => {
+  const VERSION = 1, ITER = 200000, ITER_MIN = 100000, ITER_MAX = 1000000;
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const b64 = buf => { let t = ""; new Uint8Array(buf).forEach(x => { t += String.fromCharCode(x); }); return btoa(t); };
+  const unb64 = str => Uint8Array.from(atob(str), ch => ch.charCodeAt(0));
+  const aad = kind => enc.encode(`pofuduk|v${VERSION}|${kind}`);
+  const bad = () => new Error("format");
+
+  async function deriveKey(pass, salt, iter){
+    const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" },
+      base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+    );
+  }
+
+  return {
+    supported: !!(globalThis.crypto && crypto.subtle),
+    noCryptoMsg: "Bu tarayıcı veya adres Web Crypto’yu kullanamıyor. Şifreleme için sayfayı HTTPS ile (ör. GitHub Pages) ya da localhost üzerinden aç.",
+
+    async seal(data, pass, kind){
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(pass, salt, ITER);
+      const pt = typeof data === "string" ? enc.encode(data) : data;
+      const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(kind) }, key, pt);
+      return { v: VERSION, k: kind, it: ITER, s: b64(salt), iv: b64(iv), c: b64(ct) };
+    },
+
+    async open(p, pass, kind, asBytes = false){
+      if (!p || p.v !== VERSION || p.k !== kind) throw bad();
+      const iter = Number(p.it);
+      if (!(iter >= ITER_MIN && iter <= ITER_MAX)) throw bad();
+      let salt, iv, ct;
+      try { salt = unb64(p.s); iv = unb64(p.iv); ct = unb64(p.c); } catch { throw bad(); }
+      if (salt.length !== 16 || iv.length !== 12 || ct.length < 17) throw bad();
+      const key = await deriveKey(pass, salt, iter);
+      const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad(kind) }, key, ct);
+      return asBytes ? new Uint8Array(pt) : dec.decode(pt);
+    },
+
+    /* Oda girişi: parola ağa çıkmaz. Host bir nonce yollar, misafir PBKDF2 ile türetilmiş kanıtı döner. */
+    nonce(){ return b64(crypto.getRandomValues(new Uint8Array(16))); },
+    async proof(pass, nonceB64){
+      const nonce = unb64(nonceB64);
+      if (nonce.length !== 16) throw bad();
+      const salt = new Uint8Array([...enc.encode("pofuduk|auth|"), ...nonce]);
+      const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: ITER, hash: "SHA-256" }, base, 256);
+      return b64(bits);
+    },
+    same(a, b){
+      if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+      let r = 0;
+      for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+      return r === 0;
+    }
+  };
+})();
+
+/* ============ Bus (olay yolu) ============ */
+const Bus = (() => {
+  const L = {};
+  return {
+    on(t, f){ (L[t] ||= []).push(f); },
+    emit(t, d){ (L[t] || []).forEach(f => f(d)); }
+  };
+})();
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const fail = (code, message) => Object.assign(new Error(message), { code });
+let uid = 0;
+const DEMO_PW = "pofuduk";
+
+/* ============ Yerel demo (sahte kişiler) ============ */
+const DemoTransport = (() => {
+  let timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  function deliver(from, text, locked, delay){
+    Bus.emit("typing", { from, on: true });
+    later(async () => {
+      let m;
+      try {
+        m = locked
+          ? { locked: true, packet: await Vault.seal(text, DEMO_PW, "msg"), hint: `Demo şifresi: ${DEMO_PW}` }
+          : { locked: false, text };
+      } catch { m = { locked: false, text: "(şifreleme kullanılamıyor)" }; }
+      Bus.emit("typing", { from, on: false });
+      Bus.emit("message", { id: ++uid, from, ts: Date.now(), ...m });
+    }, delay ?? rand(...Config.typingMs));
+  }
+  function deliverPhoto(from){
+    Bus.emit("typing", { from, on: true });
+    later(async () => {
+      let m;
+      try {
+        const packet = await Vault.seal(await Photo.demo(), DEMO_PW, "img");
+        m = { image: true, locked: false, decrypt: () => Vault.open(packet, DEMO_PW, "img", true) };
+      } catch { m = { locked: false, text: "(fotoğraf hazırlanamadı)" }; }
+      Bus.emit("typing", { from, on: false });
+      Bus.emit("message", { id: ++uid, from, ts: Date.now(), ...m });
+    }, rand(...Config.typingMs));
+  }
+  return {
+    start(){
+      const [a, b, c] = Config.peers;
+      const script = [
+        [a, "Merhaba! Odaya hoş geldin 🎈", false, 700],
+        [b, "Mesajına dokunursan kopyalanır.", false, 1100],
+        [c, "Bu kart gerçekten şifreli. Şifre: pofuduk", true, 1200]
+      ];
+      let t = 300;
+      script.forEach(([p, text, locked, d]) => { later(() => deliver(p, text, locked, d), t); t += d + 900; });
+      later(() => deliverPhoto(b), t);
+    },
+    sendImage(){
+      Bus.emit("message", { id: ++uid, from: Config.me, ts: Date.now(), image: true, locked: false });
+      later(() => deliver(pick(Config.peers), pick(Config.replies), false), rand(500, 900));
+      return true;
+    },
+    send(text, pw){
+      Bus.emit("message", { id: ++uid, from: Config.me, ts: Date.now(), locked: !!pw, text });
+      later(() => deliver(pick(Config.peers), pick(pw ? Config.lockedReplies : Config.replies), !!pw), rand(500, 900));
+      return true;
+    },
+    stop(){ timers.forEach(clearTimeout); timers = []; }
+  };
+})();
+
+/* ============ PeerJS yükleyici (ana CDN → yedek CDN) ============ */
+const MSG = {
+  cdn: "PeerJS yüklenemedi. Ana CDN (jsDelivr) ve yedek CDN’ler (cdnjs, unpkg) denendi. İnternet bağlantını kontrol et; ayrıca sayfayı HTTPS üzerinden (ör. GitHub Pages) açmayı dene.",
+  server: "Eşleşme sunucusuna ulaşılamadı (zaman aşımı). İnterneti, VPN/güvenlik duvarını kontrol et ve sayfanın HTTPS ile açıldığından emin ol."
+};
+const Cdn = {
+  urls: [
+    "peerjs.min.js",   // uygulamayla gelen yerel kopya (yoksa CDN'lere düşer)
+    "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js",
+    "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"
+  ],
+  p: null,
+  tryLoad(url){
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      const t = setTimeout(() => { s.remove(); rej(new Error("timeout")); }, 10000);
+      s.src = url; s.async = true;
+      s.onload = () => { clearTimeout(t); window.Peer ? res() : rej(new Error("empty")); };
+      s.onerror = () => { clearTimeout(t); s.remove(); rej(new Error("load")); };
+      document.head.appendChild(s);
+    });
+  },
+  load(){
+    if (window.Peer) return Promise.resolve();
+    if (!this.p) {
+      this.p = this.urls
+        .reduce((chain, url) => chain.catch(() => this.tryLoad(url)), Promise.reject())
+        .catch(() => { this.p = null; throw fail("cdn", MSG.cdn); });
+    }
+    return this.p;
+  }
+};
+
+/* ============ PeerJS taşıma katmanı (sunucusuz oda) ============ */
+/*
+  Oda sahibi (host) kimliği "pofuduk-KOD" olan bir Peer açar; katılan kişi ona bağlanır.
+  Oda parolası ağa çıkmaz: host bir nonce ("challenge") yollar, misafir PBKDF2 kanıtıyla yanıt verir; host doğrulamadan
+  hiçbir mesaj kabul edilmez. Sadece 1 + 1 kişi: ikinci kişi bağlıyken diğerleri "oda dolu" alır.
+*/
+const PeerTransport = (() => {
+  const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const PREFIX = "pofuduk-";
+  const MAX_TRIES = 8, PING_MS = 4000, DEAD_MS = 14000, SETUP_MS = 12000, IMG_B64_MAX = 400000;
+  const DENY = {
+    pass: "Parola yanlış. Odaya girilemedi.",
+    full: "Oda dolu: şu an başka biri bağlı.",
+    locked: "Çok fazla yanlış parola denendi. Biraz bekleyip tekrar dene."
+  };
+  let s = null; // etkin oturum
+
+  const clip = v => String(v || "").trim().slice(0, 16);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const mkCode = () => Array.from({ length: 5 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join("");
+  const remote = () => ({ id: "peer", name: s.remoteName || "Misafir", tint: "var(--lav)" });
+  const emitStatus = (state, extra) => { if (s) Bus.emit("status", { state, code: s.code, role: s.role, remote: s.remoteName, ...extra }); };
+
+  function explain(e){
+    switch (e && e.type) {
+      case "unavailable-id": return "Bu oda kodu kullanımda.";
+      case "peer-unavailable": return "Oda bulunamadı. Kod doğru mu ve oda sahibi sayfayı açık tutuyor mu?";
+      case "network": case "server-error": case "socket-error": case "socket-closed":
+        return "Eşleşme sunucusuna ulaşılamadı. İnternet bağlantını kontrol et.";
+      case "browser-incompatible": return "Tarayıcın WebRTC desteklemiyor. Güncel Chrome, Safari veya Firefox kullan.";
+      case "webrtc": return "Doğrudan bağlantı kurulamadı (ağ veya güvenlik duvarı engeli olabilir).";
+      default: return (e && e.message) || "Bilinmeyen bir hata oluştu.";
+    }
+  }
+  const asFail = e => (e && e.code ? e : fail((e && e.type) || "net", explain(e)));
+
+  function openPeer(id){
+    return new Promise((resolve, reject) => {
+      const my = s;
+      let opened = false;
+      const peer = id ? new Peer(id) : new Peer();
+      const timer = setTimeout(() => { try { peer.destroy(); } catch {} reject(fail("server", MSG.server)); }, SETUP_MS);
+      peer.on("open", () => { opened = true; clearTimeout(timer); resolve(peer); });
+      peer.on("error", e => {
+        if (!opened) { clearTimeout(timer); try { peer.destroy(); } catch {} reject(e); }
+        else if (my && s === my && my.onErr) my.onErr(e);
+        else console.warn("PeerJS:", e);
+      });
+    });
+  }
+
+  /* ---- ortak ---- */
+  function startHeartbeat(){
+    const my = s;
+    stopHeartbeat();
+    my.lastSeen = Date.now();
+    my.hb = setInterval(() => {
+      if (s !== my || !my.conn) return;
+      try { my.conn.send({ t: "ping" }); } catch {}
+      if (Date.now() - my.lastSeen > DEAD_MS) { const c = my.conn; try { c.close(); } catch {} onLost(c); }
+    }, PING_MS);
+  }
+  function stopHeartbeat(){ if (s) { clearInterval(s.hb); s.hb = null; } }
+
+  async function receive(my, p){
+    if (s !== my || !["s", "iv", "c"].every(k => typeof p[k] === "string") || p.c.length > (p.k === "img" ? IMG_B64_MAX : 8000) || p.s.length > 64 || p.iv.length > 64) return;
+    const from = remote(), ts = Date.now();
+    clearTimeout(my.remTyp);
+    Bus.emit("typing", { from, on: false });
+    if (p.k === "room") {
+      let text;
+      try { text = await Vault.open(p, my.pass, "room"); }
+      catch { if (s === my) Bus.emit("note", "Çözülemeyen bir mesaj alındı."); return; }
+      if (s === my) Bus.emit("message", { id: ++uid, from, ts, locked: false, text });
+    } else if (p.k === "msg") {
+      Bus.emit("message", { id: ++uid, from, ts, locked: true, packet: p });
+    } else if (p.k === "img") {
+      // Şifre çözme açılış anına ertelenir; paket yalnızca kapalı kartta durur.
+      Bus.emit("message", { id: ++uid, from, ts, image: true, locked: false, decrypt: () => Vault.open(p, my.pass, "img", true) });
+    }
+  }
+
+  function onData(d){
+    s.lastSeen = Date.now();
+    if (d.t === "msg" && d.p && typeof d.p === "object") {
+      const my = s;
+      my.rx = (my.rx || Promise.resolve()).then(() => receive(my, d.p));
+    } else if (d.t === "typing") {
+      clearTimeout(s.remTyp);
+      Bus.emit("typing", { from: remote(), on: !!d.on });
+      if (d.on) s.remTyp = setTimeout(() => { if (s) Bus.emit("typing", { from: remote(), on: false }); }, 4000);
+    } else if (d.t === "bye") {
+      s.remoteBye = true;
+      Bus.emit("typing", { from: remote(), on: false });
+      if (s.role === "host") {
+        Bus.emit("note", `${remote().name} odadan ayrıldı`);
+        s.remoteName = ""; s.everJoined = false;
+        emitStatus("waiting");
+      } else emitStatus("closed");
+    }
+  }
+
+  function onLost(c){
+    const my = s;
+    if (!my || my.closed || c !== my.conn) return;
+    my.conn = null;
+    stopHeartbeat();
+    clearTimeout(my.remTyp);
+    Bus.emit("typing", { from: remote(), on: false });
+    if (my.remoteBye) { my.remoteBye = false; return; }
+    if (my.role === "host") emitStatus("peer-lost");
+    else reconnect(my);
+  }
+
+  /* ---- host ---- */
+  async function host(name, pass){
+    stop();
+    await Cdn.load();
+    const my = s = { role: "host", name: clip(name), pass, closed: false, fails: 0, lockedUntil: 0, remoteName: "", everJoined: false };
+    for (let i = 0; i < 5; i++) {
+      my.code = mkCode();
+      try { my.peer = await openPeer(PREFIX + my.code); break; }
+      catch (e) {
+        if (e.type === "unavailable-id" && i < 4) continue;
+        if (s === my) stop();
+        throw asFail(e);
+      }
+    }
+    if (s !== my) throw fail("abort", "İptal edildi.");
+    my.peer.on("connection", hostAccept);
+    my.peer.on("disconnected", () => watchSignal(my));
+    my.peer.on("close", () => { if (s === my && !my.closed) emitStatus("failed", { text: "Oda kapandı. Lobiye dönüp yeni oda kur.", retry: false }); });
+    emitStatus("waiting");
+    return my.code;
+  }
+
+  function hostAccept(c){
+    const my = s;
+    if (!my || my.closed) { try { c.close(); } catch {} return; }
+    let authed = false, tried = false;
+    const nonce = Vault.nonce();
+    const kill = setTimeout(() => { if (!authed) { try { c.close(); } catch {} } }, 12000);
+    const deny = r => {
+      try { c.send({ t: "deny", reason: r }); } catch {}
+      setTimeout(() => { try { c.close(); } catch {} }, 400);
+    };
+    const challenge = () => { try { c.send({ t: "challenge", n: nonce }); } catch {} };
+    if (c.open) challenge(); else c.on("open", challenge);
+    c.on("data", async d => {
+      if (s !== my || !d || typeof d !== "object") return;
+      if (authed) return onData(d);
+      if (d.t !== "hello" || tried) return;   // bağlantı başına tek deneme
+      tried = true;
+      if (Date.now() < my.lockedUntil) return deny("locked");
+      let ok = false;
+      try { ok = typeof d.proof === "string" && d.proof.length < 100 && Vault.same(d.proof, await Vault.proof(my.pass, nonce)); } catch {}
+      if (s !== my) return;
+      if (!ok) {
+        if (++my.fails >= 5) { my.lockedUntil = Date.now() + 30000; my.fails = 0; }
+        return deny("pass");
+      }
+      const nm = clip(d.name) || "Misafir";
+      // Bağlı biri varsa sadece aynı isimle (yeniden bağlanma) devralınabilir
+      if (my.conn && my.conn.open && nm !== my.remoteName) return deny("full");
+      authed = true; clearTimeout(kill); my.fails = 0;
+      if (my.conn && my.conn !== c) { const old = my.conn; my.conn = null; try { old.close(); } catch {} }
+      my.conn = c; my.remoteName = nm;
+      c.send({ t: "welcome", name: my.name });
+      startHeartbeat();
+      Bus.emit("note", my.everJoined ? `${nm} yeniden bağlandı` : `${nm} odaya katıldı 🎉`);
+      my.everJoined = true;
+      emitStatus("connected");
+    });
+    c.on("close", () => onLost(c));
+    c.on("error", () => onLost(c));
+  }
+
+  async function watchSignal(my){
+    if (my.watching) return;
+    my.watching = true;
+    emitStatus("server-lost");
+    let n = 0;
+    while (s === my && !my.closed && !my.peer.destroyed && my.peer.disconnected) {
+      await sleep(Math.min(2000 * ++n, 8000));
+      if (s !== my) break;
+      try { my.peer.reconnect(); } catch {}
+      await sleep(1500);
+    }
+    my.watching = false;
+    if (s === my && !my.closed) emitStatus(my.conn ? "connected" : (my.everJoined ? "peer-lost" : "waiting"));
+  }
+
+  /* ---- misafir ---- */
+  function guestAttempt(){
+    const my = s;
+    return new Promise((resolve, reject) => {
+      let done = false, welcomed = false;
+      const end = (fn, v) => { if (done) return; done = true; clearTimeout(timer); my.onErr = null; fn(v); };
+      const timer = setTimeout(() => end(reject, fail("timeout", "Odaya ulaşılamadı (zaman aşımı).")), SETUP_MS + 8000);
+      openPeer().then(peer => {
+        if (s !== my) { try { peer.destroy(); } catch {} return end(reject, fail("abort", "İptal edildi.")); }
+        my.peer = peer;
+        my.onErr = e => end(reject, e.type === "peer-unavailable" ? fail("gone", explain(e)) : asFail(e));
+        const conn = peer.connect(PREFIX + my.code, { reliable: true });
+        conn.on("data", async d => {
+          if (!d || typeof d !== "object" || s !== my) return;
+          if (welcomed) return onData(d);
+          if (d.t === "challenge" && typeof d.n === "string") {
+            try { conn.send({ t: "hello", name: my.name, proof: await Vault.proof(my.pass, d.n) }); }
+            catch { end(reject, fail("crypto", Vault.noCryptoMsg)); }
+          } else if (d.t === "welcome") {
+            welcomed = true;
+            my.conn = conn;
+            my.remoteName = clip(d.name) || "Oda sahibi";
+            startHeartbeat();
+            end(resolve);
+          } else if (d.t === "deny") {
+            end(reject, fail("deny-" + d.reason, DENY[d.reason] || "Odaya girilemedi."));
+            try { conn.close(); } catch {}
+          }
+        });
+        conn.on("close", () => (welcomed ? onLost(conn) : end(reject, fail("net", "Bağlantı kapandı."))));
+        conn.on("error", () => (welcomed ? onLost(conn) : end(reject, fail("net", "Bağlantı hatası."))));
+      }, e => end(reject, asFail(e)));
+    });
+  }
+
+  async function join(code, name, pass){
+    stop();
+    await Cdn.load();
+    const my = s = { role: "guest", code, name: clip(name), pass, closed: false, remoteName: "" };
+    try { await guestAttempt(); }
+    catch (e) { if (s === my) stop(); throw asFail(e); }
+    if (s !== my) throw fail("abort", "İptal edildi.");
+    Bus.emit("note", `${my.remoteName} ile bağlandın 🎉`);
+    emitStatus("connected");
+  }
+
+  async function reconnect(my){
+    if (my.reconnecting) return;
+    my.reconnecting = true;
+    const alive = () => s === my && !my.closed;
+    for (let n = 1; n <= MAX_TRIES && alive(); n++) {
+      emitStatus("reconnecting", { n, max: MAX_TRIES });
+      await sleep(Math.min(1500 * n, 8000));
+      if (!alive()) break;
+      try { my.peer && my.peer.destroy(); } catch {}
+      try {
+        await guestAttempt();
+        if (!alive()) break;
+        my.reconnecting = false;
+        Bus.emit("note", "Bağlantı yeniden kuruldu ✓");
+        emitStatus("connected");
+        return;
+      } catch (e) {
+        if (typeof e.code === "string" && e.code.startsWith("deny-")) {
+          my.reconnecting = false;
+          return emitStatus("failed", { text: e.message, retry: false });
+        }
+      }
+    }
+    my.reconnecting = false;
+    if (alive()) emitStatus("failed", { text: "Yeniden bağlanılamadı. Oda sahibi odayı kapatmış veya internetin kesilmiş olabilir.", retry: true });
+  }
+
+  /* ---- dışa açık API ---- */
+  async function send(text, msgPass){
+    const my = s;
+    const down = () => { Toast.show("Bağlantı yok — mesaj gönderilmedi"); return false; };
+    if (!my || !my.conn || !my.conn.open) return down();
+    const locked = !!msgPass;
+    text = text.slice(0, 1000);
+    let packet;
+    try { packet = await Vault.seal(text, locked ? msgPass : my.pass, locked ? "msg" : "room"); }
+    catch { Toast.show("Şifreleme başarısız"); return false; }
+    if (s !== my || !my.conn || !my.conn.open) return down();
+    try { my.conn.send({ t: "msg", p: packet }); }
+    catch { Toast.show("Mesaj gönderilemedi"); return false; }
+    Bus.emit("message", { id: ++uid, from: Config.me, ts: Date.now(), locked, text });
+    return true;
+  }
+  async function sendImage(bytes){
+    const my = s;
+    const down = () => { Toast.show("Bağlantı yok — fotoğraf gönderilmedi"); return false; };
+    if (!my || !my.conn || !my.conn.open) return down();
+    let packet;
+    try { packet = await Vault.seal(bytes, my.pass, "img"); }
+    catch { Toast.show("Şifreleme başarısız"); return false; }
+    if (s !== my || !my.conn || !my.conn.open) return down();
+    try { my.conn.send({ t: "msg", p: packet }); }
+    catch { Toast.show("Fotoğraf gönderilemedi"); return false; }
+    packet = null;
+    Bus.emit("message", { id: ++uid, from: Config.me, ts: Date.now(), image: true, locked: false });
+    return true;
+  }
+  function typing(){
+    if (!s || !s.conn || !s.conn.open) return;
+    const now = Date.now();
+    if (now - (s.typSent || 0) > 1500) { s.typSent = now; try { s.conn.send({ t: "typing", on: true }); } catch {} }
+    clearTimeout(s.typOff);
+    const my = s;
+    my.typOff = setTimeout(() => { try { my.conn && my.conn.send({ t: "typing", on: false }); } catch {} }, 2500);
+  }
+  function stop(){
+    const my = s;
+    if (!my) return;
+    my.closed = true;
+    clearInterval(my.hb); clearTimeout(my.remTyp); clearTimeout(my.typOff);
+    try { my.conn && my.conn.send({ t: "bye" }); } catch {}
+    s = null;
+    setTimeout(() => { try { my.peer && my.peer.destroy(); } catch {} }, 200);
+  }
+  function retry(){
+    if (s && s.role === "guest" && !s.reconnecting) reconnect(s);
+    else if (s && s.role === "host" && s.peer.disconnected) watchSignal(s);
+  }
+  const WEB_BASE = "";   // İsteğe bağlı: sohbetin web sürümünün HTTPS adresi. Boşsa APK içinde yalnızca oda kodu kopyalanır.
+  const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+  const link = () => !s ? "" : isNative() ? (WEB_BASE ? WEB_BASE + "?room=" + s.code : s.code) : location.href.split(/[?#]/)[0] + "?room=" + s.code;
+
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && s) s.lastSeen = Date.now(); });
+  return { host, join, send, sendImage, typing, stop, retry, link, get code(){ return s ? s.code : ""; } };
+})();
+
+let Net = DemoTransport;
+
+/* ============ Toast ============ */
+const Toast = (() => {
+  const el = document.getElementById("toast");
+  let timer;
+  return { show(text){
+    el.textContent = text; el.classList.add("show");
+    clearTimeout(timer); timer = setTimeout(() => el.classList.remove("show"), 1800);
+  }};
+})();
+
+/* ============ Clipboard ============ */
+async function copyText(text){
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove(); return ok;
+  }
+}
+
+/* ============ Otomatik imha sayacı (her mesaj için 10 sn, her cihazda yerel) ============ */
+/*
+  Süre, mesajın bu cihaza ulaştığı/yazıldığı andan itibaren YEREL olarak ölçülür; karşı cihazın saatine bakılmaz.
+  İki ayrı saat (performance.now ve Date.now) izlenir; hangisi önce 10 sn'ye ulaşırsa mesaj silinir.
+*/
+const BURN_NOTE = "Her mesaj ve fotoğraf, her cihazda kendi 10 saniyelik sayacıyla silinir ⏳ Fotoğraflar tek gönderimlidir.";
+const Burner = (() => {
+  const TTL = 10000, TICK = 200;
+  const items = new Set();
+  let timer = 0;
+  const left = it => Math.min(TTL - (performance.now() - it.p), TTL - (Date.now() - it.d));
+  function sweep(){
+    for (const it of [...items]) {
+      const ms = left(it);
+      if (ms <= 0) { items.delete(it); it.done(); } else it.paint(ms);
+    }
+    if (!items.size && timer) { clearInterval(timer); timer = 0; }
+  }
+  document.addEventListener("visibilitychange", sweep);
+  return {
+    TTL,
+    add(paint, done){
+      const it = { p: performance.now(), d: Date.now(), paint, done };
+      items.add(it); paint(TTL);
+      if (!timer) timer = setInterval(sweep, TICK);
+      return { stop(){ items.delete(it); } };
+    },
+    clearAll(){ const all = [...items]; items.clear(); all.forEach(it => it.done()); }
+  };
+})();
+
+/* ============ Fotoğraf: canvas ile küçült + sıkıştır, görüntülemek için canvas'a çiz ============ */
+const Photo = (() => {
+  const MAX_EDGE = 1280, MAX_BYTES = 180 * 1024, MAX_INPUT = 25 * 1024 * 1024;
+  const size = im => ({ w: im.width || im.naturalWidth, h: im.height || im.naturalHeight });
+  const toBlob = (cv, q) => new Promise(res => cv.toBlob(res, "image/jpeg", q));
+
+  async function decode(blob){
+    if (self.createImageBitmap) {
+      try { return await createImageBitmap(blob, { imageOrientation: "from-image" }); } catch {}
+      try { return await createImageBitmap(blob); } catch {}
+    }
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(blob), im = new Image();
+      im.onload = () => { URL.revokeObjectURL(url); res(im); };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("decode")); };
+      im.src = url;
+    });
+  }
+
+  // JPEG baytları döner (EXIF/konum bilgisi yeniden çizimle atılır).
+  async function prepare(file){
+    const src = await decode(file);
+    const { w, h } = size(src);
+    if (!w || !h) throw new Error("size");
+    let scale = Math.min(1, MAX_EDGE / Math.max(w, h)), blob = null;
+    const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
+    try {
+      for (let round = 0; round < 6; round++) {
+        cv.width = Math.max(1, Math.round(w * scale)); cv.height = Math.max(1, Math.round(h * scale));
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(src, 0, 0, cv.width, cv.height);
+        for (const q of [0.78, 0.66, 0.54, 0.42]) {
+          blob = await toBlob(cv, q);
+          if (blob && blob.size <= MAX_BYTES) break;
+        }
+        if (blob && blob.size <= MAX_BYTES) break;
+        scale *= 0.78;
+      }
+    } finally { cv.width = cv.height = 0; if (src.close) src.close(); }
+    if (!blob || blob.size > MAX_BYTES) throw new Error("big");
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  async function demo(){
+    const cv = document.createElement("canvas"); cv.width = 480; cv.height = 320;
+    const g = cv.getContext("2d"), grad = g.createLinearGradient(0, 0, 480, 320);
+    grad.addColorStop(0, "#bfaeff"); grad.addColorStop(1, "#86e8c4");
+    g.fillStyle = grad; g.fillRect(0, 0, 480, 320);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "120px serif"; g.fillText("🎈", 240, 140);
+    g.fillStyle = "#2a2340"; g.font = "600 28px Fredoka, sans-serif"; g.fillText("Demo fotoğraf", 240, 262);
+    const blob = await toBlob(cv, 0.8); cv.width = cv.height = 0;
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  return { decode, prepare, demo, size, MAX_INPUT };
+})();
+
+/* ============ Native köprü: Android FLAG_SECURE (Capacitor eklentisi "SecureScreen") ============ */
+const Secure = (() => {
+  const cap = window.Capacitor;
+  const native = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  const plug = native ? cap.registerPlugin("SecureScreen") : null;
+  return {
+    native,
+    async on(){ if (!plug) return false; try { await plug.enable(); return true; } catch { return false; } },
+    off(){ if (plug) plug.disable().catch(() => {}); }
+  };
+})();
+
+/* ============ Feed (görünüm) ============ */
+const Feed = (() => {
+  const feed = document.getElementById("feed");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  let typingEl = null;
+  const fmt = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+  const h = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  function scroll(){
+    feed.scrollTo({ top: feed.scrollHeight, behavior: reduce.matches ? "auto" : "smooth" });
+  }
+
+  const badge = () => h("span", "badge", "Uçtan Uca AES-GCM Kilitli");
+  const FILL = "Gizli mesaj burada saklı. ".repeat(5);
+
+  function textBubble(msg){
+    const b = h("button", "bubble");
+    b.type = "button";
+    b.title = "Kopyalamak için dokun";
+    b.append(h("span", "txt", msg.text));
+    if (msg.locked) b.append(badge());   // kendi gönderdiğin kilitli mesaj
+    b.addEventListener("click", async () => {
+      if (await copyText(msg.text)) {
+        Toast.show("Kopyalandı ✓");
+        b.classList.remove("copied"); void b.offsetWidth; b.classList.add("copied");
+      }
+    });
+    return b;
+  }
+
+  function burst(host){
+    for (let i = 0; i < 8; i++) {
+      const sp = h("span", "spark", "✨");
+      sp.style.setProperty("--a", (i * 45 + rand(-10, 10)) + "deg");
+      sp.style.setProperty("--d", rand(28, 48) + "px");
+      sp.addEventListener("animationend", () => sp.remove());
+      host.append(sp);
+    }
+  }
+  function shake(el){ el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+
+  function lockedBubble(msg, ctx){
+    const MAX = 5, COOL = 15000;
+    let attempts = 0, busy = false, coolUntil = 0, coolT = 0, revT = 0;
+    const card = h("div", "bubble bubble--locked");
+    const lock = h("span", "lock", "🔒");
+    const lockWrap = h("span", "lk-lock"); lockWrap.append(lock);
+    const title = h("span", "lk-title", "Kilitli mesaj");
+    const head = h("div", "lk-head"); head.append(lockWrap, title);
+    const ptLen = Math.max(0, Math.round(msg.packet.c.length * 3 / 4) - 16);
+    const body = h("div", "lk-blur", FILL.slice(0, Math.min(90, Math.max(12, ptLen))).trim());
+    body.setAttribute("aria-hidden", "true");
+    const form = h("form", "lk-form");
+    const input = h("input", "lk-input");
+    input.type = "password"; input.placeholder = "Mesaj şifresi"; input.autocomplete = "off";
+    input.setAttribute("aria-label", "Mesaj şifresi");
+    const btn = h("button", "lk-btn", "Aç"); btn.type = "submit";
+    form.append(input, btn);
+    const info = h("p", "lk-info", msg.hint || "Açmak için gönderenin verdiği şifreyi gir.");
+    info.setAttribute("aria-live", "polite");
+    card.append(head, body, form, info, badge());
+    ctx.cleanups.push(() => { clearTimeout(coolT); clearTimeout(revT); input.value = ""; });
+
+    function reveal(text){
+      if (ctx.dead) return;
+      lock.textContent = "🔓";
+      title.textContent = "Mesaj açıldı";
+      body.textContent = text; body.removeAttribute("aria-hidden");
+      card.classList.add("unlocking");
+      burst(lockWrap);
+      form.remove(); info.remove();
+      revT = setTimeout(() => {
+        card.classList.remove("bubble--locked", "unlocking");
+        card.classList.add("bubble--open");
+        card.title = "Kopyalamak için dokun";
+        card.addEventListener("click", async () => { if (await copyText(text)) Toast.show("Kopyalandı ✓"); });
+      }, 800);
+    }
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (busy || Date.now() < coolUntil) return;
+      if (!input.value) { shake(card); info.textContent = "Önce şifreyi yaz 🙂"; input.focus(); return; }
+      busy = true; btn.disabled = true; btn.textContent = "Açılıyor…";
+      try {
+        reveal(await Vault.open(msg.packet, input.value, "msg"));
+        return;
+      } catch (err) {
+        shake(card);
+        if (err && err.message === "format") {
+          info.textContent = "Bu paket bozuk görünüyor, açılamadı.";
+        } else if (++attempts >= MAX) {
+          coolUntil = Date.now() + COOL;
+          info.textContent = `Çok fazla yanlış deneme 🙈 ${COOL / 1000} sn bekle.`;
+          input.disabled = true;
+          coolT = setTimeout(() => { attempts = 0; input.disabled = false; btn.disabled = false; info.textContent = "Tekrar deneyebilirsin."; }, COOL);
+        } else {
+          info.textContent = `Şifre yanlış 🙈 Deneme ${attempts}/${MAX}`;
+        }
+        input.select();
+      } finally {
+        busy = false; btn.textContent = "Aç";
+        if (Date.now() >= coolUntil) btn.disabled = false;
+      }
+    });
+    return card;
+  }
+
+  const ONCE_LABEL = "Tek Gönderimli • 10 sn İçinde Silinir";
+
+  function openViewer(src, ctx, guarded){
+    const wrap = h("div", "viewer");
+    wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-modal", "true");
+    wrap.setAttribute("aria-label", "Tek gönderimli fotoğraf");
+    const dim = Photo.size(src);
+    const cv = h("canvas", "viewer__img");
+    cv.width = dim.w; cv.height = dim.h;
+    cv.getContext("2d").drawImage(src, 0, 0);
+    if (src.close) src.close();
+    cv.addEventListener("contextmenu", e => e.preventDefault());
+    const fill = h("i"), track = h("span", "burn__bar"), num = h("span", "burn__n");
+    track.append(fill);
+    const burn = h("span", "burn"); burn.append(track, num);
+    const close = h("button", "chip-btn", "Kapat ✕"); close.type = "button";
+    close.addEventListener("click", () => ctx.kill());
+    const bar = h("div", "viewer__bar"); bar.append(h("span", "badge", ONCE_LABEL), burn, close);
+    const note = h("p", "secure-note", guarded ? "🛡️ Ekran görüntüsü koruması aktif" : "Bu ortamda ekran görüntüsü koruması yok");
+    note.setAttribute("role", "status");
+    wrap.append(cv, note, bar);
+    document.body.append(wrap);
+    close.focus();
+    const onKey = e => { if (e.key === "Escape") ctx.kill(); };
+    document.addEventListener("keydown", onKey);
+    ctx.paint = ms => {
+      fill.style.transform = `scaleX(${Math.max(0, ms / Burner.TTL)})`;
+      num.textContent = Math.max(0, Math.ceil(ms / 1000)) + " sn";
+    };
+    ctx.cleanups.push(() => { document.removeEventListener("keydown", onKey); cv.width = cv.height = 0; wrap.remove(); });
+    if (guarded) ctx.cleanups.push(() => Secure.off());   // görsel silindikten sonra bayrağı kaldır
+  }
+
+  function photoBubble(msg, mine, ctx){
+    const card = h("div", "bubble bubble--photo");
+    const head = h("div", "lk-head");
+    head.append(h("span", "lock", "📷"), h("span", "lk-title", mine ? "Fotoğraf gönderildi" : "Tek gönderimli fotoğraf"));
+    const info = h("p", "lk-info", mine ? "Karşı taraf bir kez görüntüleyebilir." : "Bir kez açabilirsin; kapatınca silinir.");
+    info.setAttribute("aria-live", "polite");
+    card.append(head, info);
+    if (!mine) {
+      const btn = h("button", "lk-btn", "Görmek için dokun"); btn.type = "button";
+      card.append(btn);
+      btn.addEventListener("click", async () => {
+        const unseal = msg.decrypt;
+        if (ctx.dead || !unseal) return;
+        msg.decrypt = null;                       // yalnızca bir kez açılır
+        btn.disabled = true; btn.textContent = "Açılıyor…";
+        let bytes = null, src = null;
+        try {
+          bytes = await unseal();
+          if (!ctx.dead) src = await Photo.decode(new Blob([bytes], { type: "image/jpeg" }));
+        } catch {
+          if (!ctx.dead) { btn.hidden = true; info.textContent = "Fotoğraf açılamadı."; }
+        } finally { if (bytes) bytes.fill(0); }
+        if (!src) return;
+        if (ctx.dead) { if (src.close) src.close(); return; }
+        const guarded = await Secure.on();
+        if (ctx.dead || (Secure.native && !guarded)) {   // koruma yoksa native uygulamada fotoğraf gösterilmez
+          if (src.close) src.close();
+          if (guarded) Secure.off();
+          if (!ctx.dead) { Toast.show("Ekran koruması açılamadı; fotoğraf gösterilmedi"); ctx.kill(); }
+          return;
+        }
+        btn.hidden = true;
+        info.textContent = "Fotoğraf açık; kapatınca silinir.";
+        openViewer(src, ctx, guarded);
+      });
+    }
+    card.append(h("span", "badge", ONCE_LABEL));
+    return card;
+  }
+
+  function add(msg){
+    const mine = msg.from.id === Config.me.id;
+    const row = h("div", "msg" + (mine ? " msg--me" : ""));
+    if (!mine) row.style.setProperty("--tint", msg.from.tint);
+    if (!mine) row.append(h("span", "msg__who", msg.from.name));
+    const ctx = { dead: false, cleanups: [], paint: null, kill: null };
+    row.append(msg.image ? photoBubble(msg, mine, ctx)
+      : msg.locked && !mine ? lockedBubble(msg, ctx) : textBubble(msg));
+
+    const fill = h("i"), track = h("span", "burn__bar"), num = h("span", "burn__n");
+    track.append(fill);
+    const burn = h("span", "burn"); burn.append(track, num); burn.setAttribute("aria-hidden", "true");
+    const meta = h("div", "msg__meta");
+    meta.append(h("span", "msg__time", fmt.format(msg.ts)), burn);
+    row.append(meta);
+
+    let item = null, lastSec = -1;
+    // Süre dolunca (veya fotoğraf kapatılınca): DOM'dan, dinleyicilerden ve mesaj nesnesinden tamamen sil.
+    const destroy = () => {
+      if (ctx.dead) return;
+      ctx.dead = true;
+      if (item) item.stop();
+      ctx.cleanups.splice(0).forEach(fn => { try { fn(); } catch {} });
+      ctx.paint = null;
+      row.replaceChildren(); row.remove();
+      msg.text = msg.packet = msg.decrypt = null;
+    };
+    ctx.kill = destroy;
+    item = Burner.add(ms => {
+      fill.style.transform = `scaleX(${Math.max(0, ms / Burner.TTL)})`;
+      const sec = Math.max(0, Math.ceil(ms / 1000));
+      if (sec !== lastSec) { lastSec = sec; num.textContent = sec + " sn"; burn.classList.toggle("burn--hot", sec <= 3); }
+      if (ctx.paint) ctx.paint(ms);
+    }, destroy);
+    // typing göstergesi her zaman en sonda kalsın
+    feed.insertBefore(row, typingEl);
+    scroll();
+  }
+
+  function setTyping(from, on){
+    if (on && !typingEl) {
+      typingEl = h("div", "msg");
+      typingEl.style.setProperty("--tint", from.tint);
+      typingEl.append(h("span", "msg__who", from.name + " yazıyor…"));
+      const b = h("div", "bubble typing");
+      b.append(h("i"), h("i"), h("i"));
+      b.setAttribute("role", "img"); b.setAttribute("aria-label", from.name + " yazıyor");
+      typingEl.append(b);
+      feed.append(typingEl); scroll();
+    } else if (!on && typingEl) {
+      typingEl.remove(); typingEl = null;
+    }
+  }
+  function note(text){
+    const n = h("div", "note", text);
+    feed.insertBefore(n, typingEl);
+    scroll();
+  }
+  function clear(){ Burner.clearAll(); feed.replaceChildren(); typingEl = null; }
+  return { add, setTyping, note, clear };
+})();
+
+/* ============ Composer ============ */
+const Composer = (() => {
+  const form = document.getElementById("composer");
+  const field = document.getElementById("field");
+  const sendBtn = document.getElementById("sendBtn");
+  const lockBtn = document.getElementById("lockBtn");
+  const lockRow = document.getElementById("lockRow");
+  const msgPass = document.getElementById("msgPass");
+  const finePointer = matchMedia("(pointer: fine)");
+  let lockMode = false;
+
+  const grow = () => {
+    field.style.height = "auto";
+    field.style.height = Math.min(field.scrollHeight, 140) + "px";
+    sendBtn.disabled = !field.value.trim();
+  };
+  let sending = false;
+  async function submit(){
+    const text = field.value.trim();
+    if (!text || sending) return;
+    let pw = null;
+    if (lockMode) {
+      pw = msgPass.value;
+      if (!pw) { Toast.show("Önce mesaj şifresini yaz"); msgPass.focus(); return; }
+    }
+    sending = true; sendBtn.disabled = true;
+    let ok = false;
+    try { ok = await Net.send(text, pw); } finally { sending = false; }
+    if (ok === false) { grow(); return; }
+    field.value = ""; grow();
+    if (finePointer.matches) field.focus();
+  }
+  const photoBtn = document.getElementById("photoBtn");
+  const photoInput = document.getElementById("photoInput");
+  photoBtn.addEventListener("click", () => { if (!sending) photoInput.click(); });
+  photoInput.addEventListener("change", async () => {
+    const file = photoInput.files && photoInput.files[0];
+    photoInput.value = "";
+    if (!file || sending) return;
+    if (!file.type.startsWith("image/") || file.type === "image/svg+xml") return Toast.show("Lütfen bir fotoğraf seç");
+    if (file.size > Photo.MAX_INPUT) return Toast.show("Fotoğraf çok büyük (en çok 25 MB)");
+    sending = true; photoBtn.disabled = true; sendBtn.disabled = true;
+    Toast.show("Fotoğraf hazırlanıyor…");
+    let bytes = null;
+    try {
+      bytes = await Photo.prepare(file);
+      if (await Net.sendImage(bytes)) Toast.show("Tek gönderimli fotoğraf gönderildi 📷");
+    } catch { Toast.show("Fotoğraf işlenemedi"); }
+    finally { if (bytes) bytes.fill(0); sending = false; photoBtn.disabled = false; grow(); }
+  });
+  form.addEventListener("submit", e => { e.preventDefault(); submit(); });
+  field.addEventListener("input", () => { grow(); if (Net.typing) Net.typing(); });
+  field.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey && finePointer.matches) { e.preventDefault(); submit(); }
+  });
+  lockBtn.addEventListener("click", () => {
+    lockMode = !lockMode;
+    lockBtn.setAttribute("aria-pressed", String(lockMode));
+    field.placeholder = lockMode ? "Kilitli kart olarak gönderilecek…" : "Bir şey yaz…";
+    lockRow.hidden = !lockMode;
+    if (lockMode) { if (finePointer.matches) msgPass.focus(); } else msgPass.value = "";
+    Toast.show(lockMode ? "Kilitli mod açık 🔒" : "Kilitli mod kapalı");
+  });
+})();
+
+/* ============ Tema ============ */
+(function Theme(){
+  const root = document.documentElement;
+  const dark = () => root.dataset.theme
+    ? root.dataset.theme === "dark"
+    : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    root.dataset.theme = dark() ? "light" : "dark";
+  });
+})();
+
+/* ============ Banner (bağlantı uyarıları) ============ */
+const $ = id => document.getElementById(id);
+
+const Banner = (() => {
+  const box = $("banner"), txt = $("bannerTxt"), act = $("bannerAct");
+  return {
+    show(text, kind = "warn", actions = []){
+      box.className = "banner banner--" + kind;
+      txt.textContent = text;
+      act.replaceChildren(...actions.map(a => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = a.label;
+        b.addEventListener("click", a.fn);
+        return b;
+      }));
+      box.hidden = false;
+    },
+    hide(){ box.hidden = true; }
+  };
+})();
+
+/* ============ Paylaşım kartı (oda kodu + link) ============ */
+const Share = (() => {
+  const box = $("share"), code = $("shareCode");
+  const copyLink = async () => { if (await copyText(PeerTransport.link())) Toast.show("Bağlantı kopyalandı ✓"); };
+  $("copyLink").addEventListener("click", copyLink);
+  $("shareBtn").addEventListener("click", copyLink);
+  $("copyCode").addEventListener("click", async () => { if (await copyText(code.textContent)) Toast.show("Kod kopyalandı ✓"); });
+  return { show(c){ code.textContent = c; box.hidden = false; }, hide(){ box.hidden = true; } };
+})();
+
+/* ============ Oda durumu (başlık + uyarılar) ============ */
+const Room = (() => {
+  const nameEl = $("roomName"), subEl = $("roomSub"), dot = $("roomDot"), shareBtn = $("shareBtn");
+  const head = (title, sub, color) => {
+    nameEl.textContent = title; subEl.textContent = sub;
+    dot.style.setProperty("--dot", `var(${color})`);
+  };
+  function status(st){
+    const title = `Oda ${st.code}`;
+    shareBtn.hidden = false;
+    switch (st.state) {
+      case "waiting":
+        head(title, "Biri katılana kadar bekleniyor…", "--sun");
+        Share.show(st.code); Banner.hide(); break;
+      case "connected":
+        head(title, `${st.remote} ile bağlı`, "--mint");
+        Share.hide(); Banner.hide(); break;
+      case "peer-lost":
+        head(title, `${st.remote} bağlantısı koptu`, "--sun");
+        Banner.show(`${st.remote} bağlantısı koptu. Geri dönmesi bekleniyor…`, "warn"); break;
+      case "reconnecting":
+        head(title, "Bağlantı koptu", "--coral");
+        Banner.show(`Bağlantı koptu — yeniden bağlanılıyor (${st.n}/${st.max})…`, "warn"); break;
+      case "server-lost":
+        dot.style.setProperty("--dot", "var(--sun)");
+        Banner.show("Eşleşme sunucusuyla bağlantı koptu, yeniden bağlanılıyor… Açık sohbet etkilenmez; yeni biri katılamaz.", "warn"); break;
+      case "failed":
+        head(title, "Bağlantı yok", "--coral");
+        Banner.show(st.text, "bad", [
+          ...(st.retry ? [{ label: "Tekrar dene", fn: () => PeerTransport.retry() }] : []),
+          { label: "Odadan çık", fn: leave }
+        ]); break;
+      case "closed":
+        head(title, "Oda kapandı", "--coral");
+        Banner.show("Oda sahibi odadan ayrıldı; oda kapandı.", "bad", [{ label: "Lobiye dön", fn: leave }]); break;
+    }
+  }
+  function enterDemo(){
+    head("Demo Odası", "Yerel demo · bağlantı yok", "--mint");
+    shareBtn.hidden = true;
+  }
+  function reset(){
+    head("Pofuduk Sohbet", "Bağlı değil", "--mint");
+    shareBtn.hidden = true;
+    Banner.hide(); Share.hide();
+  }
+  function leave(){
+    Net.stop();
+    Net = DemoTransport;
+    Feed.clear();
+    reset();
+    Lobby.open();
+  }
+  $("exitBtn").addEventListener("click", leave);
+  return { status, enterDemo, reset, leave };
+})();
+
+/* ============ Lobi (oda kur / katıl) ============ */
+const Lobby = (() => {
+  const root = $("lobby"), form = $("lobbyForm"), err = $("lobbyErr"), submit = $("lobbySubmit");
+  const inName = $("inName"), inCode = $("inCode"), inPass = $("inPass");
+  const tabHost = $("tabHost"), tabJoin = $("tabJoin"), codeRow = $("codeRow");
+  const finePointer = matchMedia("(pointer: fine)");
+  let mode = "host";
+
+  function showErr(text){ err.textContent = text; err.hidden = !text; }
+  function setMode(m){
+    mode = m;
+    tabHost.setAttribute("aria-selected", String(m === "host"));
+    tabJoin.setAttribute("aria-selected", String(m === "join"));
+    codeRow.hidden = m === "host";
+    inCode.required = m === "join";
+    submit.textContent = m === "host" ? "Odayı kur" : "Odaya katıl";
+    inPass.autocomplete = "off";
+    showErr("");
+  }
+  function busy(on){
+    submit.disabled = on;
+    if (on) submit.textContent = "Bağlanılıyor…";
+    else submit.textContent = mode === "host" ? "Odayı kur" : "Odaya katıl";
+  }
+  function open(){
+    root.hidden = false;
+    inPass.value = "";
+    if (finePointer.matches) (inName.value ? inPass : inName).focus();
+  }
+  function close(){ root.hidden = true; }
+
+  tabHost.addEventListener("click", () => setMode("host"));
+  tabJoin.addEventListener("click", () => setMode("join"));
+  inCode.addEventListener("input", () => { inCode.value = inCode.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!Vault.supported) return showErr(Vault.noCryptoMsg);
+    const name = inName.value.trim().slice(0, 16), pass = inPass.value, code = inCode.value.trim();
+    if (!name) return showErr("İsmini yaz.");
+    if (mode === "host" && pass.length < 6) return showErr("Oda parolası en az 6 karakter olmalı (uzun bir cümle daha güvenlidir).");
+    if (mode === "join" && !pass) return showErr("Oda parolasını yaz.");
+    if (mode === "join" && !/^[A-Z0-9]{4,6}$/.test(code)) return showErr("Oda kodu 4–6 harf veya rakam olmalı.");
+    showErr(""); busy(true);
+    Feed.clear();
+    try {
+      if (mode === "host") {
+        const c = await PeerTransport.host(name, pass);
+        Net = PeerTransport;
+        Feed.note(`Oda ${c} kuruldu 🎈 Kodu veya bağlantıyı arkadaşına gönder.`);
+        Feed.note("Mesajlar, oda parolasından türetilen anahtarla AES-GCM ile şifrelenip gönderilir.");
+        Feed.note(BURN_NOTE);
+      } else {
+        await PeerTransport.join(code, name, pass);
+        Net = PeerTransport;
+        Feed.note("Mesajlar, oda parolasından türetilen anahtarla AES-GCM ile şifrelenip gönderilir.");
+        Feed.note(BURN_NOTE);
+      }
+      close();
+    } catch (e2) {
+      if (e2.code !== "abort") showErr(e2.message);
+    } finally { busy(false); }
+  });
+
+  $("demoBtn").addEventListener("click", () => {
+    if (!Vault.supported) return showErr(Vault.noCryptoMsg);
+    Feed.clear(); Feed.note(BURN_NOTE); Net = DemoTransport; Room.enterDemo(); close(); DemoTransport.start();
+  });
+
+  // HTTPS ipucu
+  const tip = $("tip");
+  const secure = location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname);
+  tip.textContent = secure
+    ? "İpucu: İki cihaz da internete bağlı olmalı. En sorunsuz çalışma için bu dosyayı HTTPS ile yayınla (ör. GitHub Pages)."
+    : "Bu sayfa HTTPS ile açılmadı; bazı tarayıcılar bağlantıyı engelleyebilir. Dosyayı HTTPS ile yayınla (ör. GitHub Pages).";
+  tip.classList.toggle("tip--warn", !secure);
+
+  // ?room=KOD linki → katıl sekmesi
+  const q = (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+  if (/^[A-Z0-9]{4,6}$/.test(q)) { setMode("join"); inCode.value = q; } else setMode("host");
+
+  // Kütüphaneyi baştan yükle: sorun varsa hemen göster
+  Cdn.load().catch(e => showErr(e.message));
+  if (!Vault.supported) showErr(Vault.noCryptoMsg);
+
+  return { open, close };
+})();
+
+/* ============ Başlat ============ */
+Bus.on("message", Feed.add);
+Bus.on("typing", ({ from, on }) => Feed.setTyping(from, on));
+Bus.on("note", Feed.note);
+Bus.on("status", Room.status);
+Lobby.open();
+</script>
+</body>
+</html>

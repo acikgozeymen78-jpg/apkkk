@@ -1,0 +1,7 @@
+{
+  "appId": "com.pofuduk.sohbet",
+  "appName": "Pofuduk Sohbet",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false }
+}
