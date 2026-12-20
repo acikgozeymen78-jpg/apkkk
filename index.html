@@ -1409,6 +1409,8 @@ const Lobby = (() => {
 })();
 
 /* ============ Başlat ============ */
+  window.addEventListener("error", (e) => alert("JS Hatası: " + e.message));
+window.addEventListener("unhandledrejection", (e) => alert("Promise Hatası: " + (e.reason?.message || e.reason)));
 Bus.on("message", Feed.add);
 Bus.on("typing", ({ from, on }) => Feed.setTyping(from, on));
 Bus.on("note", Feed.note);
@@ -1417,5 +1419,3 @@ Lobby.open();
 </script>
 </body>
 </html>
-window.addEventListener('error', (e) => alert('JS Hatası: ' + e.message));
-window.addEventListener('unhandledrejection', (e) => alert('Promise Hatası: ' + (e.reason?.message || e.reason)));
