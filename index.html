@@ -1420,6 +1420,10 @@ Bus.on("typing", ({ from, on }) => Feed.setTyping(from, on));
 Bus.on("note", Feed.note);
 Bus.on("status", Room.status);
 Lobby.open();
+  document.addEventListener("click", function(e) {
+  var b = e.target.closest("button");
+  if (b) alert("TIKLANDI: " + (b.textContent || "").trim());
+}, true);
 </script>
   <button onclick="alert('OK')" style="position:fixed;top:10px;left:10px;z-index:999999">TEST</button>
 </body>
