@@ -16,22 +16,24 @@ jobs:
           node-version: "20"
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Run setup & build APK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           if [ -f "./setup.sh" ]; then
+            sed -i 's/\r$//' ./setup.sh
             chmod +x ./setup.sh
             ./setup.sh
           fi
           if [ -d "./android" ]; then
             cd android
+            sed -i 's/\r$//' ./gradlew
             chmod +x ./gradlew
             ./gradlew assembleDebug
           else
