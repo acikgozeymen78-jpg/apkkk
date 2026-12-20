@@ -1383,9 +1383,11 @@ const Lobby = (() => {
   });
 
   $("demoBtn").addEventListener("click", () => {
+  try {
     if (!Vault.supported) return showErr(Vault.noCryptoMsg);
     Feed.clear(); Feed.note(BURN_NOTE); Net = DemoTransport; Room.enterDemo(); close(); DemoTransport.start();
-  });
+  } catch (e) { showErr("Demo hatası: " + (e && e.message || e)); }
+});
 
   // HTTPS ipucu
   const tip = $("tip");
@@ -1415,3 +1417,5 @@ Lobby.open();
 </script>
 </body>
 </html>
+window.addEventListener('error', (e) => alert('JS Hatası: ' + e.message));
+window.addEventListener('unhandledrejection', (e) => alert('Promise Hatası: ' + (e.reason?.message || e.reason)));
