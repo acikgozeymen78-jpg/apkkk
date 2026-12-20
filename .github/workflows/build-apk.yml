@@ -26,6 +26,7 @@ jobs:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
+          set -e
           mkdir -p www
           if [ -f "./index.html" ]; then
             cp ./index.html ./www/index.html
@@ -33,6 +34,8 @@ jobs:
           if [ -f "./peerjs.min.js" ]; then
             cp ./peerjs.min.js ./www/peerjs.min.js
           fi
+          mkdir -p android-overlay
+          cp ./*.java android-overlay/ 2>/dev/null || true
           if [ -f "./setup.sh" ]; then
             sed -i 's/\r$//' ./setup.sh
             chmod +x ./setup.sh
